@@ -75,10 +75,10 @@ test("game already complete", () => {
 
 function typeChecks() {
   const game = new BowlingGame();
-  // @ts-expect-error
+  // @ts-expect-error this should be a number between 0 and 10
   game.roll(11);
-  // @ts-expect-error
+  // @ts-expect-error this should be a number between 0 and 10
   game.roll(-1);
-  // @ts-expect-error
+  // @ts-expect-error this should be a number between 0 and 10
   game.roll("X");
 }
