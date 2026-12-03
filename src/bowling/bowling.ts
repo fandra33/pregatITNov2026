@@ -6,6 +6,18 @@ export type Frame =
   | { kind: "strike" }
   | { kind: "tenth"; rolls: Roll[] };
 
+export interface FrameBox {
+  marks: string[];
+  total: number | null;
+}
+
+function toRoll(n: number): Roll {
+  if (!Number.isInteger(n) || n < 0 || n > 10) {
+    throw new Error(`Invalid roll: ${n}`);
+  }
+  return n as Roll;
+}
+
 export class BowlingGame {
   private rolls: Roll[] = [];
 
@@ -148,6 +160,114 @@ export class BowlingGame {
     return total;
   }
 
+  sheet(): FrameBox[] {
+    const scores = this.frameScores();
+    const boxes: FrameBox[] = [];
+    let i = 0;
+    let runningTotal = 0;
+
+    for (let frame = 0; frame < 10; frame++) {
+      const first = this.rolls[i];
+
+      if (first === undefined) {
+        boxes.push({ marks: [], total: null });
+        continue;
+      }
+
+      const frameScore = scores[frame];
+      const total =
+        frameScore !== undefined ? (runningTotal += frameScore) : null;
+
+      if (frame < 9) {
+        if (first === 10) {
+          boxes.push({ marks: ["X"], total });
+          i += 1;
+        } else {
+          const second = this.rolls[i + 1];
+          if (second === undefined) {
+            boxes.push({ marks: [String(first)], total: null });
+            i += 1;
+          } else {
+            const secondMark = first + second === 10 ? "/" : String(second);
+            boxes.push({ marks: [String(first), secondMark], total });
+            i += 2;
+          }
+        }
+        continue;
+      }
+
+      const tenthRolls = this.rolls.slice(i);
+      const marks: string[] = [];
+
+      tenthRolls.forEach((pin, idx) => {
+        const prev = tenthRolls[idx - 1];
+        const firstTwoSpare =
+          tenthRolls[0] !== undefined &&
+          tenthRolls[1] !== undefined &&
+          tenthRolls[0] !== 10 &&
+          tenthRolls[0] + tenthRolls[1] === 10;
+
+        if (
+          pin === 10 &&
+          (idx === 0 || prev === 10 || (idx === 2 && firstTwoSpare))
+        ) {
+          marks.push("X");
+        } else if (
+          idx > 0 &&
+          prev !== undefined &&
+          prev !== 10 &&
+          prev + pin === 10 &&
+          !(idx === 2 && firstTwoSpare)
+        ) {
+          marks.push("/");
+        } else {
+          marks.push(String(pin));
+        }
+      });
+
+      boxes.push({ marks, total });
+    }
+
+    return boxes;
+  }
+
+  pinsLeft(): number | null {
+    if (this.isComplete()) {
+      return null;
+    }
+
+    const list = this.frames();
+
+    if (list.length < 9) {
+      let used = 0;
+      for (const f of list) {
+        used += f.kind === "strike" ? 1 : 2;
+      }
+      const firstRollInFrame = this.rolls[used];
+      return firstRollInFrame === undefined ? 10 : 10 - firstRollInFrame;
+    }
+
+    const tenth = list[9];
+    if (!tenth || tenth.kind !== "tenth") {
+      return 10;
+    }
+
+    const [r0, r1] = tenth.rolls;
+    if (tenth.rolls.length === 1 && r0 !== undefined) {
+      return r0 === 10 ? 10 : 10 - r0;
+    }
+    if (tenth.rolls.length === 2 && r0 !== undefined && r1 !== undefined) {
+      if (r0 === 10) {
+        return r1 === 10 ? 10 : 10 - r1;
+      }
+      if (r0 + r1 === 10) {
+        return 10;
+      }
+    }
+
+    return null;
+  }
+
   private checkValidRoll(pins: Roll): void {
     const list = this.frames();
 
@@ -184,4 +304,26 @@ export class BowlingGame {
       }
     }
   }
+}
+
+export function sheet(rolls: number[]): FrameBox[] {
+  return new BowlingGame().rollMany(rolls.map(toRoll)).sheet();
+}
+
+export function pinsLeft(rolls: number[]): number | null {
+  return new BowlingGame().rollMany(rolls.map(toRoll)).pinsLeft();
+}
+
+export function maxScore(rolls: number[]): number {
+  const game = new BowlingGame().rollMany(rolls.map(toRoll));
+
+  while (true) {
+    const remaining = game.pinsLeft();
+    if (remaining === null) {
+      break;
+    }
+    game.roll(toRoll(remaining));
+  }
+
+  return game.score();
 }
