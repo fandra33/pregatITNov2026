@@ -152,6 +152,21 @@ test("8. pinsLeft tracks standing pins and returns null when finished", () => {
   assert.equal(pinsLeft(Array<number>(12).fill(10)), null);
 });
 
+test ("Error handling", () => {
+  assert.throws(() => pinsLeft([11]), /Invalid roll/);
+  assert.throws(() => pinsLeft([-1]), /Invalid roll/);
+
+  const bowlingGame : BowlingGame = new BowlingGame();
+  bowlingGame.rollMany([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]);
+  assert.throws(() => bowlingGame.roll(10), /Game is already complete/);
+  const bowlingGame2 : BowlingGame = new BowlingGame();
+  assert.throws(() => bowlingGame2.roll(5).roll(6), /Invalid frame total/);
+  const bowlingGame3 : BowlingGame = new BowlingGame();
+  assert.throws(() => bowlingGame3.rollMany([10, 10, 10, 10, 10, 10, 10, 10, 10, 5]).roll(6), /Invalid 10th frame total/);
+  const bowlingGame4 : BowlingGame = new BowlingGame();
+  assert.throws(() => bowlingGame4.rollMany([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 5]).roll(6), /Invalid 10th frame bonus/);
+});
+
 function typeChecks() {
   const game = new BowlingGame();
   // @ts-expect-error this should be a number between 0 and 10
