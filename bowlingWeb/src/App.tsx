@@ -28,7 +28,7 @@ export default function App() {
     <main className="app">
       <h1>Bowling Scoresheet</h1>
 
-      <Scoresheet lane={1} name="The cat" rolls={rolls} />
+      <Scoresheet lane={1} name="Andra" rolls={rolls} />
 
       <div className="controls">
         <div className="pin-buttons">
