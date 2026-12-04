@@ -1,21 +1,45 @@
-import { maxScore, sheet } from "../../src/bowling/bowling.ts";
+import { maxScore, sheet } from "../../src/bowling/bowling";
 
 type ScoresheetProps = {
   lane: number;
   name: string;
   rolls: number[];
+  active?: boolean;
+  isWinner?: boolean;
+  onRemove?: () => void;
 };
 
-export function Scoresheet({ lane, name, rolls }: ScoresheetProps) {
+export function Scoresheet({
+  lane,
+  name,
+  rolls,
+  active = false,
+  isWinner = false,
+  onRemove,
+}: ScoresheetProps) {
   const frames = sheet(rolls);
   const currentTotal =
     [...frames].reverse().find((f) => f.total !== null)?.total ?? 0;
   const max = maxScore(rolls);
 
   return (
-    <div className="scoresheet">
+    <div
+      className={`scoresheet ${active ? "active" : ""} ${isWinner ? "winner" : ""}`}
+    >
       <div className="player-info">
-        <span className="lane">Lane {lane}</span>
+        <div className="player-header">
+          <span className="lane">Lane {lane}</span>
+          {onRemove && (
+            <button
+              type="button"
+              className="remove-btn"
+              onClick={onRemove}
+              title="Sterge jucatorul"
+            >
+              ×
+            </button>
+          )}
+        </div>
         <span className="name">{name}</span>
       </div>
 
