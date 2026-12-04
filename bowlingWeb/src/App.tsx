@@ -1,4 +1,4 @@
-import { useState, useMemo, type FormEvent } from "react";
+import { useState, useMemo, useReducer, type FormEvent } from "react";
 import { maxScore, pinsLeft, sheet } from "../../src/bowling/bowling";
 import { Scoresheet } from "./Scoresheet";
 import "./App.css";
@@ -48,9 +48,30 @@ function getActivePlayerIndex(players: Player[]): number | null {
 
   return bestIdx;
 }
-
+function reducer(players: Player[], action: { type: string; payload?: any }): Player[] {
+  switch (action.type) {
+    case 'ADD_PLAYER':
+      return [...players, action.payload];
+    case 'REMOVE_PLAYER':
+      return players.filter((p) => p.id !== action.payload);
+    case 'ROLL':
+      const { activeIdx, pins } = action.payload;
+      return players.map((p, idx) =>
+        idx === activeIdx ? { ...p, rolls: [...p.rolls, pins] } : p,
+      );
+    case 'UNDO':
+      const undoIdx = action.payload;
+      return players.map((p, idx) =>
+        idx === undoIdx ? { ...p, rolls: p.rolls.slice(0, -1) } : p,
+      );
+    case 'NEW_GAME':
+      return players.map((p) => ({ ...p, rolls: [] }));
+    default:
+      return players;
+  }
+}
 export default function App() {
-  const [players, setPlayers] = useState<Player[]>([
+  const [players, setPlayers] = useReducer(reducer, [
     { id: 1, name: "Tu ", rolls: [] },
   ]);
   const [newName, setNewName] = useState("");
@@ -74,66 +95,38 @@ export default function App() {
   const topScore = useMemo(() => leaderboard[0]?.total ?? 0, [leaderboard]); // use
   
   const winners = useMemo(() => allFinished ? leaderboard.filter((p) => p.total === topScore) : [], [allFinished, leaderboard, topScore]); // use
-  const handleAddPlayer = (e: FormEvent) => {
+  function handleAddPlayer(e: FormEvent) {
     e.preventDefault();
-    const trimmed = newName.trim();
-    if (!trimmed) return;
+    if (!newName.trim()) return;
 
-    setPlayers([
-      ...players,
-      { id: Date.now(), name: trimmed, rolls: [] },
-    ]);
+    const newPlayer: Player = {
+      id: players.length > 0 ? Math.max(...players.map((p) => p.id)) + 1 : 1,
+      name: newName.trim(),
+      rolls: [],
+    };
+
+    setPlayers({ type: 'ADD_PLAYER', payload: newPlayer });
     setNewName("");
-  }; 
+  }
 
-  const handleRemovePlayer = (id: number) => {
-    if (players.length <= 1) return;
-    setPlayers(players.filter((p) => p.id !== id));
-  };
+  function handleRemovePlayer(id: number) {
+    setPlayers({ type: 'REMOVE_PLAYER', payload: id });
+  }
 
-  const handleRoll = (pins: number) => {
-    if (activeIdx === null || standing === null || pins > standing) return;
+  function handleRoll(pins: number) {
+    if (activeIdx === null) return;
+    setPlayers({ type: 'ROLL', payload: { activeIdx, pins } });
+  }
 
-    setPlayers(
-      players.map((p, idx) =>
-        idx === activeIdx ? { ...p, rolls: [...p.rolls, pins] } : p,
-      ),
-    );
-  };
+  function handleUndo() {
+    if (activeIdx === null) return;
+    setPlayers({ type: 'UNDO', payload: activeIdx });
+  }
 
-  const handleUndo = () => {
-    let undoIdx = -1;
-    let highestProgress = -1;
-
-    players.forEach((p, idx) => {
-      if (p.rolls.length === 0) return;
-      const frames = sheet(p.rolls);
-      const started = framesStarted(p.rolls);
-      const last = frames[started - 1];
-      const inProgress =
-        started < 10 && last?.marks.length === 1 && last.marks[0] !== "X";
-      const progress = inProgress ? started - 0.5 : started;
-
-      if (progress >= highestProgress) {
-        highestProgress = progress;
-        undoIdx = idx;
-      }
-    });
-
-    if (undoIdx === -1) return;
-
-    setPlayers(
-      players.map((p, idx) =>
-        idx === undoIdx ? { ...p, rolls: p.rolls.slice(0, -1) } : p,
-      ),
-    );
-  };
-
-  const handleNewGame = () => {
-    setPlayers(players.map((p) => ({ ...p, rolls: [] })));
-  };
-
-  const hasAnyRoll = players.some((p) => p.rolls.length > 0); //use
+  function handleNewGame() {
+    setPlayers({ type: 'NEW_GAME' });
+  }
+  const hasAnyRoll = useMemo(() => players.some((p) => p.rolls.length > 0), [players]); 
 
   return (
     <main className="app">
@@ -245,3 +238,4 @@ export default function App() {
     </main>
   );
 }
+
