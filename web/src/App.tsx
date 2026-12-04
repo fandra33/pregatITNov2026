@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 
 type SquareTypes = {
   value: string | null;
@@ -64,7 +64,7 @@ function Board({ xIsNext, squares, onPlay }: BoardTypes) : JSX.Element|null {
 export default function Game() : JSX.Element {
   const [history, setHistory] = useState([Array(9).fill(null)]);
   const [currentMove, setCurrentMove] = useState(0);
-  const xIsNext = currentMove % 2 === 0;
+  const xIsNext = useMemo(() => currentMove % 2 === 0, [currentMove]);
   const currentSquares = history[currentMove];
 
   function handlePlay(nextSquares: (string | null)[]) {
