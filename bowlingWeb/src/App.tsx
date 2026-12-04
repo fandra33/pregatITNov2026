@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, useMemo, type FormEvent } from "react";
 import { maxScore, pinsLeft, sheet } from "../../src/bowling/bowling";
 import { Scoresheet } from "./Scoresheet";
 import "./App.css";
@@ -55,25 +55,25 @@ export default function App() {
   ]);
   const [newName, setNewName] = useState("");
 
-  const activeIdx = getActivePlayerIndex(players);
-  const activePlayer = activeIdx !== null ? players[activeIdx] : undefined;
-  const standing = activePlayer ? pinsLeft(activePlayer.rolls) : null;
-  const allFinished = players.length > 0 && activeIdx === null;
 
-  const leaderboard = [...players]
+
+  const activeIdx = useMemo(() => getActivePlayerIndex(players), [players]); // use
+  const activePlayer = useMemo(() => activeIdx !== null ? players[activeIdx] : undefined, [activeIdx, players]); // use
+  const standing = useMemo(() => activePlayer ? pinsLeft(activePlayer.rolls) : null, [activePlayer]); //use
+  const allFinished = useMemo(() => players.length > 0 && activeIdx === null, [players, activeIdx]); // use
+
+  const leaderboard = useMemo(() => [...players]
     .map((p) => ({
       ...p,
       total: currentTotal(p.rolls),
       max: maxScore(p.rolls),
       finished: pinsLeft(p.rolls) === null,
     }))
-    .sort((a, b) => b.total - a.total || b.max - a.max);
+    .sort((a, b) => b.total - a.total || b.max - a.max), [players]);
 
-  const topScore = leaderboard[0]?.total ?? 0;
-  const winners = allFinished
-    ? leaderboard.filter((p) => p.total === topScore)
-    : [];
-
+  const topScore = useMemo(() => leaderboard[0]?.total ?? 0, [leaderboard]); // use
+  
+  const winners = useMemo(() => allFinished ? leaderboard.filter((p) => p.total === topScore) : [], [allFinished, leaderboard, topScore]); // use
   const handleAddPlayer = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = newName.trim();
@@ -84,7 +84,7 @@ export default function App() {
       { id: Date.now(), name: trimmed, rolls: [] },
     ]);
     setNewName("");
-  };
+  }; 
 
   const handleRemovePlayer = (id: number) => {
     if (players.length <= 1) return;
@@ -133,7 +133,7 @@ export default function App() {
     setPlayers(players.map((p) => ({ ...p, rolls: [] })));
   };
 
-  const hasAnyRoll = players.some((p) => p.rolls.length > 0);
+  const hasAnyRoll = players.some((p) => p.rolls.length > 0); //use
 
   return (
     <main className="app">
