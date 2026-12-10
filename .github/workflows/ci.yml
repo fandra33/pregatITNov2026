@@ -55,5 +55,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npx eslint .
+          cache-dependency-path: |
+            package-lock.json
+            bowlingWeb/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Lint root
+        run: npx eslint . --ignore-pattern "bowlingWeb/**"
+
+      - name: Install bowlingWeb dependencies
+        working-directory: bowlingWeb
+        run: npm ci
+
+      - name: Lint bowlingWeb
+        working-directory: bowlingWeb
+        run: npx eslint .
