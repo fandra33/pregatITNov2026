@@ -1,4 +1,4 @@
-import { useState, useMemo, useReducer, type FormEvent } from "react";
+import { useEffect, useMemo, useReducer, useState, type FormEvent } from "react";
 import { maxScore, pinsLeft, sheet } from "../../src/bowling/bowling";
 import { Scoresheet } from "./Scoresheet";
 import "./App.css";
@@ -8,6 +8,13 @@ type Player = {
   name: string;
   rolls: number[];
 };
+
+type Action =
+  | { type: "ADD_PLAYER"; payload: Player }
+  | { type: "REMOVE_PLAYER"; payload: number }
+  | { type: "ROLL"; payload: { activeIdx: number; pins: number } }
+  | { type: "UNDO"; payload: number }
+  | { type: "NEW_GAME" };
 
 const PIN_BUTTONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -48,53 +55,126 @@ function getActivePlayerIndex(players: Player[]): number | null {
 
   return bestIdx;
 }
-function reducer(players: Player[], action: { type: string; payload?: any }): Player[] {
+
+function getLastPlayedPlayerIndex(players: Player[]): number | null {
+  let undoIdx: number | null = null;
+  let highestProgress = -1;
+
+  players.forEach((player, idx) => {
+    if (player.rolls.length === 0) return;
+
+    const frames = sheet(player.rolls);
+    const started = framesStarted(player.rolls);
+    const lastStarted = frames[started - 1];
+
+    const midFrame =
+      started < 10 &&
+      lastStarted?.marks.length === 1 &&
+      lastStarted.marks[0] !== "X";
+
+    const progress = midFrame ? started - 0.5 : started;
+
+    if (progress >= highestProgress) {
+      highestProgress = progress;
+      undoIdx = idx;
+    }
+  });
+
+  return undoIdx;
+}
+
+function reducer(players: Player[], action: Action): Player[] {
   switch (action.type) {
-    case 'ADD_PLAYER':
+    case "ADD_PLAYER":
       return [...players, action.payload];
-    case 'REMOVE_PLAYER':
+    case "REMOVE_PLAYER":
       return players.filter((p) => p.id !== action.payload);
-    case 'ROLL':
+    case "ROLL": {
       const { activeIdx, pins } = action.payload;
       return players.map((p, idx) =>
         idx === activeIdx ? { ...p, rolls: [...p.rolls, pins] } : p,
       );
-    case 'UNDO':
+    }
+    case "UNDO": {
       const undoIdx = action.payload;
       return players.map((p, idx) =>
         idx === undoIdx ? { ...p, rolls: p.rolls.slice(0, -1) } : p,
       );
-    case 'NEW_GAME':
+    }
+    case "NEW_GAME":
       return players.map((p) => ({ ...p, rolls: [] }));
     default:
       return players;
   }
 }
+
 export default function App() {
-  const [players, setPlayers] = useReducer(reducer, [
-    { id: 1, name: "Tu ", rolls: [] },
+  const [players, dispatch] = useReducer(reducer, [
+    { id: 1, name: "Tu", rolls: [] },
   ]);
   const [newName, setNewName] = useState("");
+  const [winnerBanner, setWinnerBanner] = useState<string | null>(null);
 
+  const activeIdx = useMemo(() => getActivePlayerIndex(players), [players]);
+  const undoIdx = useMemo(() => getLastPlayedPlayerIndex(players), [players]);
 
+  const activePlayer = useMemo(
+    () => (activeIdx !== null ? players[activeIdx] : undefined),
+    [activeIdx, players],
+  );
 
-  const activeIdx = useMemo(() => getActivePlayerIndex(players), [players]); // use
-  const activePlayer = useMemo(() => activeIdx !== null ? players[activeIdx] : undefined, [activeIdx, players]); // use
-  const standing = useMemo(() => activePlayer ? pinsLeft(activePlayer.rolls) : null, [activePlayer]); //use
-  const allFinished = useMemo(() => players.length > 0 && activeIdx === null, [players, activeIdx]); // use
+  const standing = useMemo(
+    () => (activePlayer ? pinsLeft(activePlayer.rolls) : null),
+    [activePlayer],
+  );
 
-  const leaderboard = useMemo(() => [...players]
-    .map((p) => ({
-      ...p,
-      total: currentTotal(p.rolls),
-      max: maxScore(p.rolls),
-      finished: pinsLeft(p.rolls) === null,
-    }))
-    .sort((a, b) => b.total - a.total || b.max - a.max), [players]);
+  const allFinished = useMemo(
+    () => players.length > 0 && activeIdx === null,
+    [players, activeIdx],
+  );
 
-  const topScore = useMemo(() => leaderboard[0]?.total ?? 0, [leaderboard]); // use
-  
-  const winners = useMemo(() => allFinished ? leaderboard.filter((p) => p.total === topScore) : [], [allFinished, leaderboard, topScore]); // use
+  const leaderboard = useMemo(
+    () =>
+      [...players]
+        .map((p) => ({
+          ...p,
+          total: currentTotal(p.rolls),
+          max: maxScore(p.rolls),
+          finished: pinsLeft(p.rolls) === null,
+        }))
+        .sort((a, b) => b.total - a.total || b.max - a.max),
+    [players],
+  );
+
+  const topScore = useMemo(() => leaderboard[0]?.total ?? 0, [leaderboard]);
+
+  const winners = useMemo(
+    () =>
+      allFinished ? leaderboard.filter((p) => p.total === topScore) : [],
+    [allFinished, leaderboard, topScore],
+  );
+
+  const hasAnyRoll = useMemo(
+    () => players.some((p) => p.rolls.length > 0),
+    [players],
+  );
+
+  useEffect(() => {
+    if (allFinished && winners.length > 0) {
+      const message =
+        winners.length === 1
+          ? `Castigator: ${winners[0]!.name} cu ${topScore} puncte`
+          : `Egalitate la ${topScore} puncte: ${winners.map((w) => w.name).join(", ")}`;
+      setWinnerBanner(message);
+      document.title = message;
+    } else {
+      setWinnerBanner(null);
+      document.title = activePlayer
+        ? `Bowling - Randul lui ${activePlayer.name} (Lider: ${topScore} pct)`
+        : "Bowling Scoresheet";
+    }
+  }, [allFinished, winners, topScore, activePlayer]);
+
   function handleAddPlayer(e: FormEvent) {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -105,28 +185,27 @@ export default function App() {
       rolls: [],
     };
 
-    setPlayers({ type: 'ADD_PLAYER', payload: newPlayer });
+    dispatch({ type: "ADD_PLAYER", payload: newPlayer });
     setNewName("");
   }
 
   function handleRemovePlayer(id: number) {
-    setPlayers({ type: 'REMOVE_PLAYER', payload: id });
+    dispatch({ type: "REMOVE_PLAYER", payload: id });
   }
 
   function handleRoll(pins: number) {
     if (activeIdx === null) return;
-    setPlayers({ type: 'ROLL', payload: { activeIdx, pins } });
+    dispatch({ type: "ROLL", payload: { activeIdx, pins } });
   }
 
   function handleUndo() {
-    if (activeIdx === null) return;
-    setPlayers({ type: 'UNDO', payload: activeIdx });
+    if (undoIdx === null) return;
+    dispatch({ type: "UNDO", payload: undoIdx });
   }
 
   function handleNewGame() {
-    setPlayers({ type: 'NEW_GAME' });
+    dispatch({ type: "NEW_GAME" });
   }
-  const hasAnyRoll = useMemo(() => players.some((p) => p.rolls.length > 0), [players]); 
 
   return (
     <main className="app">
@@ -144,13 +223,7 @@ export default function App() {
         </button>
       </form>
 
-      {allFinished && winners.length > 0 && (
-        <div className="winner-banner">
-          {winners.length === 1
-            ? `Castigator: ${winners[0]!.name} cu ${topScore} puncte`
-            : `Egalitate la ${topScore} puncte: ${winners.map((w) => w.name).join(", ")}`}
-        </div>
-      )}
+      {winnerBanner && <div className="winner-banner">{winnerBanner}</div>}
 
       {!allFinished && activePlayer && (
         <p className="turn-indicator">
@@ -238,4 +311,3 @@ export default function App() {
     </main>
   );
 }
-
