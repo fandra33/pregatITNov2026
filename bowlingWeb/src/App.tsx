@@ -241,15 +241,6 @@ export default function App() {
     [players],
   );
 
-  useEffect(() => {
-    if (winnerBanner) {
-      document.title = winnerBanner;
-    } else {
-      document.title = activePlayer
-        ? `Bowling - Randul lui ${activePlayer.name} (Lider: ${topScore} pct)`
-        : "Bowling Scoresheet";
-    }
-  }, [winnerBanner, activePlayer, topScore]);
 
   function handleAddPlayer(e: FormEvent) {
     e.preventDefault();
