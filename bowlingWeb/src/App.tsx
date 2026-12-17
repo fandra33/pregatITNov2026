@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, type FormEvent } from "react";
+import {useMemo, useReducer, type FormEvent } from "react";
 import { maxScore, pinsLeft, sheet } from "../../src/bowling/bowling";
 import { Scoresheet } from "./Scoresheet";
 import "./App.css";
